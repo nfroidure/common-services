@@ -3,11 +3,29 @@ import {
   autoService,
   singleton,
   location,
-  ServiceProperties,
-} from 'knifecycle';
-import { noop } from '../utils/utils.js';
+  type ServiceProperties,
+} from 'knifecycle/util.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
 import { type DelayService } from './delay.js';
+
+export interface LockErrorRegistry {
+  /**
+   * Thrown when waiting for a lock exceeds the configured timeout.
+   * @param timeout The configured timeout value in milliseconds.
+   */
+  E_LOCK_TIMEOUT: [timeout: number];
+
+  /**
+   * Thrown when releasing a lock for a key that does not hold any lock.
+   * @param key The lock key that was missing.
+   */
+  E_NO_LOCK: [key: unknown];
+}
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends LockErrorRegistry {}
+}
 
 interface Lock {
   releasePromise: Promise<void>;

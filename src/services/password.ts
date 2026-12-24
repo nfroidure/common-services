@@ -1,9 +1,32 @@
 import { type LogService } from 'common-services';
 import { pbkdf2, getHashes } from 'node:crypto';
-import { location, autoService } from 'knifecycle';
+import { location, autoService } from 'knifecycle/util.js';
 import { YError } from 'yerror';
-import { randomBytes } from '../utils/crypto.js';
+import { randomBytes } from '../libs/crypto.js';
 
+export interface PasswordErrorRegistry {
+  /**
+   * Thrown when the configured password hash digest is not supported.
+   * @param hashDigest The unsupported digest algorithm.
+   */
+  E_BAD_HASH_DIGEST: [hashDigest: string];
+
+  /**
+   * Thrown when password generation is requested with an unsupported
+   * password encoding.
+   * @param passwordEncoding The invalid password encoding.
+   */
+  E_BAD_PASSWORD_ENCODING: [passwordEncoding: string];
+
+  /**
+   * Thrown when PBKDF2 fails during password hashing.
+   */
+  E_PASSWORD_HASH: [];
+}
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends PasswordErrorRegistry {}
+}
 export type PasswordServiceOptions = {
   iterations: number;
   saltLength: number;

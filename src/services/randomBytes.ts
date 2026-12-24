@@ -1,7 +1,7 @@
-import { autoService, singleton, location } from 'knifecycle';
-import { noop } from '../utils/utils.js';
+import { autoService, singleton, location } from 'knifecycle/util.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
-import { randomBytes as _randomBytes } from '../utils/crypto.js';
+import { randomBytes as _randomBytes } from '../libs/crypto.js';
 
 export type RandomBytesService = typeof _randomBytes;
 

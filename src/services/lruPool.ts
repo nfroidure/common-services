@@ -1,8 +1,13 @@
-import { autoProvider, name, location, ServiceProperties } from 'knifecycle';
-import { noop } from '../utils/utils.js';
+import {
+  autoProvider,
+  name,
+  location,
+  type ServiceProperties,
+} from 'knifecycle/util.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
 import { type JsonValue } from 'type-fest';
-import { DelayResult, type DelayService } from './delay.js';
+import { type DelayResult, type DelayService } from './delay.js';
 import { printStackTrace } from 'yerror';
 
 export interface LRUPoolManagerService<T, U extends JsonValue> {

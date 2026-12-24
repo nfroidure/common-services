@@ -1,8 +1,24 @@
 import { YError } from 'yerror';
-import { autoProvider, singleton, location } from 'knifecycle';
-import { noop } from '../utils/utils.js';
+import { autoProvider, singleton, location } from 'knifecycle/util.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
 
+export interface DelayErrorRegistry {
+  /**
+   * Thrown when attempting to clear a delay promise that is not managed
+   * by the delay service.
+   */
+  E_BAD_DELAY: [];
+
+  /**
+   * Thrown when a pending delay is successfully cancelled.
+   */
+  E_DELAY_CLEARED: [];
+}
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends DelayErrorRegistry {}
+}
 export type DelayResult = 'timeout' | 'cancel';
 export interface DelayInfo {
   timeoutId: NodeJS.Timeout;

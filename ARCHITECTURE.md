@@ -79,7 +79,7 @@ The `random` service is just proxying [`Math.random`
 The `delay` service is `setTimeout` like I would like it
  to be.
 
-[See in context](./src/services/delay.ts#L127-L131)
+[See in context](./src/services/delay.ts#L143-L147)
 
 
 
@@ -99,7 +99,7 @@ The `importer` service is just proxying [`import`
 ](https://developer.mozilla.org/fr/docs/Web/JavaScript/Reference/Operators/import)
  in a simply mockable manner.
 
-[See in context](./src/services/importer.ts#L41-L46)
+[See in context](./src/services/importer.ts#L53-L58)
 
 
 
@@ -129,7 +129,7 @@ The release is done by its key and the current lock is removed. There
  said, it should not be hard to handle since the actual behavior of
  the library makes your code run sequentially.
 
-[See in context](./src/services/lock.ts#L178-L189)
+[See in context](./src/services/lock.ts#L196-L207)
 
 
 
@@ -155,7 +155,7 @@ The `lruPool` service allows to maintain a pool of
   OSes but are pointing to completely different
   kind of resources (files paths varies).
 
-[See in context](./src/services/lruPool.ts#L145-L152)
+[See in context](./src/services/lruPool.ts#L150-L157)
 
 
 
@@ -163,7 +163,7 @@ The `lruPool` service allows to maintain a pool of
 
 A simple, easy configurable symmetric encryption service.
 
-[See in context](./src/services/symmetricEncryption.ts#L109-L112)
+[See in context](./src/services/symmetricEncryption.ts#L131-L134)
 
 
 
@@ -171,7 +171,7 @@ A simple, easy configurable symmetric encryption service.
 
 A simple, easy configurable, password management service.
 
-[See in context](./src/services/password.ts#L99-L102)
+[See in context](./src/services/password.ts#L122-L125)
 
 
 

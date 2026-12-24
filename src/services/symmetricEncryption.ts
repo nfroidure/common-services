@@ -1,6 +1,6 @@
-import { noop } from '../utils/utils.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
-import { autoService, location } from 'knifecycle';
+import { autoService, location } from 'knifecycle/util.js';
 import { createCipheriv, createDecipheriv, getCiphers } from 'node:crypto';
 import { YError } from 'yerror';
 
@@ -12,6 +12,28 @@ export const DEFAULT_SYMMETRIC_ENCRYPTION_OPTIONS = {
   secretEncoding: 'hex',
 } as const satisfies SymmetricEncryptionOptions;
 
+export interface SymmetricEncryptionErrorRegistry {
+  /**
+   * Thrown when the requested symmetric cipher algorithm is unavailable.
+   * @param algorithm The requested algorithm name.
+   */
+  E_BAD_CIPHER: [algorithm: string];
+
+  /**
+   * Thrown when the symmetric encryption secret environment variable is
+   * missing or empty.
+   */
+  E_NO_SYMMETRIC_ENCRYPTION_SECRET: [];
+
+  /**
+   * Thrown when decoding the symmetric encryption secret fails.
+   */
+  E_BAD_SYMMETRIC_ENCRYPTION_SECRET: [];
+}
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends SymmetricEncryptionErrorRegistry {}
+}
 export type SymmetricEncryptionEnvVars<
   T extends string = typeof DEFAULT_SYMMETRIC_ENCRYPTION_SECRET_ENV_NAME,
 > = Partial<Record<T, string>>;

@@ -1,5 +1,5 @@
-import { autoService, location } from 'knifecycle';
-import { noop } from '../utils/utils.js';
+import { autoService, location } from 'knifecycle/util.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
 import { type RandomService } from './random.js';
 

@@ -3,10 +3,22 @@ import {
   singleton,
   location,
   type ServiceProperties,
-} from 'knifecycle';
+} from 'knifecycle/util.js';
 import { printStackTrace, YError } from 'yerror';
-import { noop } from '../utils/utils.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
+
+export interface ImporterErrorRegistry {
+  /**
+   * Thrown when a dynamic import fails at runtime.
+   * @param path The module path that failed to import.
+   */
+  E_RUNTIME_IMPORT_FAILURE: [path: string];
+}
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends ImporterErrorRegistry {}
+}
 
 export type ImporterService<M> = (path: string) => Promise<M>;
 

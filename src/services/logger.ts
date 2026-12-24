@@ -1,4 +1,4 @@
-import { constant, location } from 'knifecycle';
+import { constant, location } from 'knifecycle/util.js';
 import { info, error, debug } from 'node:console';
 import { type Logger } from './log.js';
 
