@@ -1,8 +1,25 @@
 import { autoService, singleton, location } from 'knifecycle/util.js';
 import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
+import { failWith, ok, Result } from 'zresult';
+import { YError } from 'yerror';
 
-export type ResolveService = (id: string) => string;
+export interface ResolveErrorRegistry {
+  /**
+   * Thrown when the resolve failed.
+   * @param path The resolved path.
+   */
+  E_RESOLVE_FAILURE: [path: string];
+}
+
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends ResolveErrorRegistry {}
+}
+
+export type ResolveService = (
+  path: string,
+) => Result<string, YError<'E_RESOLVE_FAILURE'>>;
 
 /**
  * Instantiate the `resolve` service
@@ -32,8 +49,7 @@ export type ResolveService = (id: string) => string;
  *   log,
  * });
  *
- * resolve('./myfile.ts');
- * }
+ * await resolve('./myfile.ts');
  */
 async function initResolve({
   MAIN_FILE_URL,
@@ -57,14 +73,18 @@ async function initResolve({
    * A promise of a fully qualified module path
    */
   return (path) => {
-    const moduleIsRelative = path.startsWith('.');
+    try {
+      const moduleIsRelative = path.startsWith('.');
 
-    const fqPath = import.meta.resolve(
-      moduleIsRelative ? new URL(path, MAIN_FILE_URL).toString() : path,
-    );
+      const fqPath = import.meta.resolve(
+        moduleIsRelative ? new URL(path, MAIN_FILE_URL).toString() : path,
+      );
 
-    log('debug', `🛂 - Resolving "${path}" to "${fqPath}".`);
-    return fqPath;
+      log('debug', `🛂 - Resolving "${path}" to "${fqPath}".`);
+      return ok(fqPath);
+    } catch (err) {
+      return failWith(YError.wrap(err, 'E_RESOLVE_FAILURE', [path]));
+    }
   };
 }
 

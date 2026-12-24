@@ -3,6 +3,7 @@ import { Knifecycle, constant } from 'knifecycle';
 import initResolve from './resolve.js';
 import { type LogService } from './log.js';
 import { type JsonValue } from 'type-fest';
+import { unwrap } from 'zresult';
 
 describe('initResolve', () => {
   const MAIN_FILE_URL = import.meta.url;
@@ -39,7 +40,7 @@ describe('initResolve', () => {
 
       log.mockClear();
 
-      const result = resolve('./services/random.js');
+      const result = unwrap(resolve('./services/random.js'));
 
       expect({
         result,

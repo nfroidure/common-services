@@ -3,7 +3,9 @@ import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
 import { randomBytes as _randomBytes } from '../libs/crypto.js';
 
-export type RandomBytesService = typeof _randomBytes;
+export type RandomBytesService = (
+  length: number,
+) => ReturnType<typeof _randomBytes>;
 
 /**
  * Instantiate the random bytes service
@@ -42,12 +44,14 @@ async function initRandomBytes({
    * await randomBytes(16)
    * // Prints: <buffer>
    */
-  async function randomBytes(length: number): ReturnType<RandomBytesService> {
-    const bytes = await _randomBytes(length);
+  async function randomBytes(length: number) {
+    const result = await _randomBytes(length);
 
-    log('debug', `🎲 - Created random bytes (length: ${length}).`);
+    if (result.ok) {
+      log('debug', `🎲 - Created random bytes (length: ${length}).`);
+    }
 
-    return bytes;
+    return result;
   }
 
   return randomBytes;

@@ -2,6 +2,7 @@ import { describe, test, beforeEach, jest, expect } from '@jest/globals';
 import { YError } from 'yerror';
 import initImporter from './importer.js';
 import { type LogService } from './log.js';
+import { unwrap } from 'zresult';
 
 describe('initImporter', () => {
   const log = jest.fn<LogService>();
@@ -15,7 +16,7 @@ describe('initImporter', () => {
       log,
     });
 
-    const result = await importer('yerror');
+    const result = unwrap(await importer('yerror'));
 
     expect({
       result: typeof result,
@@ -43,7 +44,7 @@ describe('initImporter', () => {
     });
 
     try {
-      await importer('@nowhere/anywhere');
+      unwrap(await importer('@nowhere/anywhere'));
       throw new YError('E_UNEXPECTED_SUCCESS');
     } catch (err) {
       expect({

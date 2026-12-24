@@ -7,7 +7,8 @@ import {
 } from 'knifecycle/util.js';
 import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
-import { type DelayService } from './delay.js';
+import { DelayResult, type DelayService } from './delay.js';
+import { fail, ok, type Result } from 'zresult';
 
 export interface LockErrorRegistry {
   /**
@@ -28,7 +29,7 @@ declare module 'yerror' {
 }
 
 interface Lock {
-  releasePromise: Promise<void>;
+  releasePromise: Promise<Result<undefined, YError<'E_LOCK_TIMEOUT'>>>;
   release: () => void;
 }
 
@@ -43,8 +44,11 @@ type LockServiceDependencies<K> = LockServiceConfig<K> & {
 };
 
 export interface LockService<K> {
-  take: (key: K, timeout?: number) => Promise<void>;
-  release: (key: K) => Promise<void>;
+  take: (
+    key: K,
+    timeout?: number,
+  ) => Promise<Result<undefined, YError<'E_LOCK_TIMEOUT'>>>;
+  release: (key: K) => Promise<Result<undefined, YError<'E_NO_LOCK'>>>;
 }
 
 /**
@@ -72,6 +76,7 @@ export interface LockService<K> {
  *   initLock
  * } from 'common-services';
  * import ms from 'ms';
+ * import { unwrap } from 'zresult';
  *
  * const log = await initLog({
  *   logger: DEFAULT_LOGGER
@@ -83,20 +88,19 @@ export interface LockService<K> {
  *   log,
  * });
  *
- *
  * run();
  *
  * async function run() {
  *   // The following async jobs are done sequentially
  *   // if they have the same `resourceKey` value
- *   await Promise.all(asynTasks.map(async (asyncTask) => {
- *     await lock.take(asyncTask.resourceKey);
+ *   await Promise.all(asyncTasks.map(async (asyncTask) => {
+ *     unwrap(await lock.take(asyncTask.resourceKey));
  *
  *     await myAsyncStuff1(asyncTask);
  *     await myAsyncStuff2(asyncTask);
  *     await myAsyncStuff3(asyncTask);
  *
- *    lock.release(asyncTask.resourceKey);
+ *     unwrap(await lock.release(asyncTask.resourceKey));
  *   });
  * }
  */
@@ -136,20 +140,28 @@ async function initLock<T>({
       `🔐 - Demanding the lock on "${key}" (queue length was ${locksLength})`,
     );
 
-    let _resolve: () => void = () => undefined;
-    const releasePromise = new Promise<void>((resolve, reject) => {
-      _resolve = resolve;
+    const { promise, resolve } =
+      Promise.withResolvers<Awaited<Lock['releasePromise']>>();
+    let delayPromise: Promise<DelayResult>;
 
-      if (timeout !== Infinity) {
-        delay
-          .create(timeout)
-          .then(() => reject(new YError('E_LOCK_TIMEOUT', [timeout])));
-      }
-    });
+    if (timeout !== Infinity) {
+      delayPromise = delay.create(timeout);
 
-    const newLock = {
-      releasePromise,
-      release: _resolve,
+      delayPromise.then((result) => {
+        if (result === 'timeout') {
+          resolve(fail('E_LOCK_TIMEOUT', [timeout]));
+        }
+      });
+    }
+
+    const newLock: Lock = {
+      releasePromise: promise,
+      release: () => {
+        if (delayPromise) {
+          delay.clear(delayPromise);
+        }
+        resolve(ok(undefined));
+      },
     };
 
     keyLocks.push(newLock);
@@ -159,13 +171,18 @@ async function initLock<T>({
         'debug',
         `🔐 - Waiting the lock on "${key}" (queue length was ${locksLength})`,
       );
-      await previousLock.releasePromise;
+      const result = await previousLock.releasePromise;
+
+      if (!result.ok) {
+        return result;
+      }
     }
 
     log(
       'debug',
       `🔐 - Obtaining the lock on "${key}" (queue length was ${locksLength})`,
     );
+    return ok(undefined);
   }
 
   /**
@@ -178,7 +195,7 @@ async function initLock<T>({
     const locksLength = keyLocks.length;
 
     if (!locksLength) {
-      throw new YError('E_NO_LOCK', [key]);
+      return fail('E_NO_LOCK', [key]);
     }
 
     log(
@@ -190,6 +207,8 @@ async function initLock<T>({
     if (keyLocks.length === 0) {
       LOCKS_MAP.delete(key);
     }
+
+    return ok(undefined);
   }
 }
 

@@ -10,6 +10,7 @@ import {
 import { Knifecycle, constant } from 'knifecycle';
 import initDelay, { type DelayService } from './delay.js';
 import { type LogService } from './log.js';
+import { unwrap } from 'zresult';
 
 describe('initDelay', () => {
   const log = jest.fn<LogService>();
@@ -90,9 +91,14 @@ describe('initDelay', () => {
 
       log.mockReset();
 
-      await delay.clear(Promise.resolve('cancel')).catch((err) => {
-        expect(err.code).toEqual('E_BAD_DELAY');
-      });
+      const result = delay.clear(Promise.resolve('cancel'));
+
+      expect(result).toMatchInlineSnapshot(`
+       {
+         "error": [YError: E_BAD_DELAY ([{}]): E_BAD_DELAY],
+         "ok": false,
+       }
+      `);
     });
 
     test('should work', async () => {
@@ -106,7 +112,7 @@ describe('initDelay', () => {
       log.mockReset();
 
       await Promise.all([
-        delay.clear(delayPromise),
+        unwrap(delay.clear(delayPromise)),
         delayPromise.then((result) => {
           expect(result).toEqual('cancel');
         }),
@@ -133,17 +139,17 @@ describe('initDelay', () => {
     await $.destroy();
 
     expect(log.mock.calls).toMatchInlineSnapshot(`
-[
-  [
-    "debug",
-    "⌛ - Delay service initialized.",
-  ],
-  [
-    "debug",
-    "⏳ - Cancelling pending timeouts:",
-    0,
-  ],
-]
-`);
+     [
+       [
+         "debug",
+         "⌛ - Delay service initialized.",
+       ],
+       [
+         "debug",
+         "⏳ - Cancelling pending timeouts:",
+         0,
+       ],
+     ]
+    `);
   });
 });

@@ -7,6 +7,7 @@ import {
 import { printStackTrace, YError } from 'yerror';
 import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
+import { failWith, ok, type Result } from 'zresult';
 
 export interface ImporterErrorRegistry {
   /**
@@ -20,7 +21,9 @@ declare module 'yerror' {
   interface YErrorRegistry extends ImporterErrorRegistry {}
 }
 
-export type ImporterService<M> = (path: string) => Promise<M>;
+export type ImporterService<M> = (
+  path: string,
+) => Promise<Result<M, YError<'E_RUNTIME_IMPORT_FAILURE'>>>;
 
 /**
  * Allow to import ES modules.
@@ -37,11 +40,13 @@ async function initImporter<M>({
   const importer = async (path: string) => {
     log('debug', `🛂 - Dynamic import of "${path}".`);
     try {
-      return await import(path);
+      return ok(await import(path));
     } catch (err) {
       log('debug', `⚠️ - Got a runtime import error for "${path}" !`);
       log('debug-stack', printStackTrace(err as Error));
-      throw YError.wrap(err as Error, 'E_RUNTIME_IMPORT_FAILURE', [path]);
+      return failWith(
+        YError.wrap(err as Error, 'E_RUNTIME_IMPORT_FAILURE', [path]),
+      );
     }
   };
 

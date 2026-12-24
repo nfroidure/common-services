@@ -2,18 +2,14 @@ import { YError } from 'yerror';
 import { autoProvider, singleton, location } from 'knifecycle/util.js';
 import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
+import { fail, ok, type Result } from 'zresult';
 
 export interface DelayErrorRegistry {
   /**
    * Thrown when attempting to clear a delay promise that is not managed
    * by the delay service.
    */
-  E_BAD_DELAY: [];
-
-  /**
-   * Thrown when a pending delay is successfully cancelled.
-   */
-  E_DELAY_CLEARED: [];
+  E_BAD_DELAY: [promise: Promise<DelayResult>];
 }
 declare module 'yerror' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -31,7 +27,9 @@ export interface DelayProvider {
 }
 export interface DelayService {
   create: (delay: number) => Promise<DelayResult>;
-  clear: (promise: Promise<DelayResult>) => Promise<DelayResult>;
+  clear: (
+    promise: Promise<DelayResult>,
+  ) => Result<Promise<DelayResult>, YError<'E_BAD_DELAY'>>;
 }
 
 /**
@@ -121,9 +119,11 @@ async function initDelay({
    * else
    *   console.log('Cancelled!'));
    */
-  function clear(promise: Promise<DelayResult>) {
+  function clear(
+    promise: Promise<DelayResult>,
+  ): Result<Promise<DelayResult>, YError<'E_BAD_DELAY'>> {
     if (!pendingPromises.has(promise)) {
-      return Promise.reject(new YError('E_BAD_DELAY'));
+      return fail('E_BAD_DELAY', [promise]);
     }
     const { timeoutId, resolve } = pendingPromises.get(promise) as DelayInfo;
 
@@ -131,7 +131,7 @@ async function initDelay({
     resolve('cancel');
     pendingPromises.delete(promise);
     log('debug', '⏳ - Cleared a delay');
-    return promise;
+    return ok(promise);
   }
 
   async function dispose() {

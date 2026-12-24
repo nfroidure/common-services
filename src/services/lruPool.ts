@@ -138,7 +138,7 @@ export async function initLRUPool<T, U extends JsonValue>({
     }
     poolMap.clear();
     for (const item of delayMap.values()) {
-      await delay.clear(item);
+      delay.clear(item);
     }
     delayMap.clear();
     poolLRUQueue.length = 0;

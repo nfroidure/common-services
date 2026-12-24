@@ -3,6 +3,7 @@ import { pbkdf2, getHashes } from 'node:crypto';
 import { location, autoService } from 'knifecycle/util.js';
 import { YError } from 'yerror';
 import { randomBytes } from '../libs/crypto.js';
+import { fail, failWith, ok, type Result } from 'zresult';
 
 export interface PasswordErrorRegistry {
   /**
@@ -61,9 +62,17 @@ export const DEFAULT_PASSWORD_OPTIONS = {
 } as const satisfies PasswordServiceOptions;
 
 export interface PasswordService {
-  generateSalt: () => Promise<string>;
-  generatePassword: () => Promise<string>;
-  hashPassword: (password: string, salt: string) => Promise<string>;
+  generateSalt: () => Promise<Result<string, YError<'E_RANDOM_BYTES_FAILURE'>>>;
+  generatePassword: () => Promise<
+    Result<
+      string,
+      YError<'E_RANDOM_BYTES_FAILURE'> | YError<'E_BAD_PASSWORD_ENCODING'>
+    >
+  >;
+  hashPassword: (
+    password: string,
+    salt: string,
+  ) => Promise<Result<string, YError<'E_PASSWORD_HASH'>>>;
 }
 
 export async function initPasswordService({
@@ -81,23 +90,36 @@ export async function initPasswordService({
   }
 
   const passwordservice: PasswordService = {
-    generateSalt: async () =>
-      (await randomBytes(PASSWORD_OPTIONS.saltLength)).toString(
-        PASSWORD_OPTIONS.saltEncoding,
-      ),
+    generateSalt: async () => {
+      const result = await randomBytes(PASSWORD_OPTIONS.saltLength);
+
+      if (!result.ok) {
+        return result;
+      }
+      return ok(result.value.toString(PASSWORD_OPTIONS.saltEncoding));
+    },
     generatePassword: async () => {
       if (PASSWORD_OPTIONS.passwordEncoding === 'utf-8') {
         log('error', `💥 - Cannot generate UTF-8 passwords!`);
-        throw new YError('E_BAD_PASSWORD_ENCODING', [
+        return fail('E_BAD_PASSWORD_ENCODING', [
           PASSWORD_OPTIONS.passwordEncoding,
         ]);
       }
-      return (await randomBytes(PASSWORD_OPTIONS.passwordLength)).toString(
-        PASSWORD_OPTIONS.passwordEncoding,
-      );
+
+      const result = await randomBytes(PASSWORD_OPTIONS.passwordLength);
+
+      if (!result.ok) {
+        return result;
+      }
+      return ok(result.value.toString(PASSWORD_OPTIONS.passwordEncoding));
     },
-    hashPassword: (password, salt) => {
-      return new Promise<string>((resolve, reject) => {
+    hashPassword: async (password, salt) => {
+      const { promise, resolve } =
+        Promise.withResolvers<
+          Awaited<ReturnType<PasswordService['hashPassword']>>
+        >();
+
+      try {
         pbkdf2(
           Buffer.from(password, PASSWORD_OPTIONS.passwordEncoding),
           Buffer.from(salt, PASSWORD_OPTIONS.saltEncoding),
@@ -106,13 +128,17 @@ export async function initPasswordService({
           PASSWORD_OPTIONS.hashDigest,
           (err, derivedKey) => {
             if (err) {
-              reject(YError.wrap(err as Error, 'E_PASSWORD_HASH'));
+              resolve(failWith(YError.wrap(err as Error, 'E_PASSWORD_HASH')));
               return;
             }
-            resolve(derivedKey.toString(PASSWORD_OPTIONS.hashEncoding));
+            resolve(ok(derivedKey.toString(PASSWORD_OPTIONS.hashEncoding)));
           },
         );
-      });
+      } catch (err) {
+        return failWith(YError.wrap(err as Error, 'E_PASSWORD_HASH'));
+      }
+
+      return await promise;
     },
   };
 

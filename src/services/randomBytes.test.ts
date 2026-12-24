@@ -2,6 +2,7 @@ import { describe, beforeEach, test, expect, jest } from '@jest/globals';
 import { Knifecycle, constant } from 'knifecycle';
 import initRandomBytes from './randomBytes.js';
 import { type LogService } from './log.js';
+import { unwrap } from 'zresult';
 
 describe('initRandomBytes', () => {
   const log = jest.fn<LogService>();
@@ -34,7 +35,7 @@ describe('initRandomBytes', () => {
 
       log.mockClear();
 
-      expect(await randomBytes(16)).toHaveLength(16);
+      expect(unwrap(await randomBytes(16))).toHaveLength(16);
 
       expect(log.mock.calls).toEqual([
         ['debug', '🎲 - Created random bytes (length: 16).'],

@@ -5,6 +5,7 @@ import initDelay from './delay.js';
 import { YError } from 'yerror';
 import { type DelayService } from './delay.js';
 import { type LogService } from './log.js';
+import { unwrap } from 'zresult';
 
 describe('initLock', () => {
   const log = jest.fn<LogService>();
@@ -189,7 +190,7 @@ describe('initLock', () => {
     });
 
     try {
-      await lock.release('key');
+      unwrap(await lock.release('key'));
       throw new YError('E_UNEXPECTED_SUCCESS');
     } catch (err) {
       expect({
@@ -212,6 +213,64 @@ describe('initLock', () => {
         ]
       `);
     }
+  });
+
+  test('should keep a queued lock pending when the delay provider is disposed', async () => {
+    const testDelay = await initDelay({});
+    const lock = await initLock<string>({
+      LOCK_TIMEOUT: 60_000,
+      delay: testDelay.service,
+    });
+
+    expect((await lock.take('key')).ok).toBe(true);
+    let settled = false;
+    const queuedTake = lock.take('key').then((result) => {
+      settled = true;
+      return result;
+    });
+
+    if (!testDelay.dispose) {
+      throw new Error('Missing delay disposer');
+    }
+    await testDelay.dispose();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    expect((await lock.release('key')).ok).toBe(true);
+    expect((await queuedTake).ok).toBe(true);
+    expect((await lock.release('key')).ok).toBe(true);
+  });
+
+  test('should release a queued lock with a finite timeout', async () => {
+    const testDelay = await initDelay({});
+    const lock = await initLock<string>({
+      LOCK_TIMEOUT: 60_000,
+      delay: testDelay.service,
+    });
+
+    expect((await lock.take('key')).ok).toBe(true);
+    const queuedTake = lock.take('key');
+
+    expect((await lock.release('key')).ok).toBe(true);
+    expect((await queuedTake).ok).toBe(true);
+    expect((await lock.release('key')).ok).toBe(true);
+  });
+
+  test('should fail a queued lock when the previous lock times out', async () => {
+    const timeout = Promise.withResolvers<'timeout' | 'cancel'>();
+    delay.create.mockReturnValue(timeout.promise);
+    const lock = await initLock<string>({ LOCK_TIMEOUT: 100, delay });
+
+    expect((await lock.take('key')).ok).toBe(true);
+    const queuedTake = lock.take('key');
+    timeout.resolve('timeout');
+
+    expect(await queuedTake).toMatchInlineSnapshot(`
+     {
+       "error": [YError: E_LOCK_TIMEOUT ([100]): E_LOCK_TIMEOUT],
+       "ok": false,
+     }
+    `);
   });
 
   test('should work with Knifecycle', async () => {

@@ -3,6 +3,7 @@ import { type LogService } from './log.js';
 import { autoService, location } from 'knifecycle/util.js';
 import { createCipheriv, createDecipheriv, getCiphers } from 'node:crypto';
 import { YError } from 'yerror';
+import { failWith, ok, type Result } from 'zresult';
 
 export const DEFAULT_SYMMETRIC_ENCRYPTION_SECRET_ENV_NAME =
   'SYMMETRIC_ENCRYPTION_SECRET' as const;
@@ -29,6 +30,12 @@ export interface SymmetricEncryptionErrorRegistry {
    * Thrown when decoding the symmetric encryption secret fails.
    */
   E_BAD_SYMMETRIC_ENCRYPTION_SECRET: [];
+
+  /**
+   * Thrown when encrypt/decrypt operations fail.
+   */
+  E_SYMMETRIC_ENCRYPT_ERROR: [];
+  E_SYMMETRIC_DECRYPT_ERROR: [];
 }
 declare module 'yerror' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -56,8 +63,14 @@ export type SymmetricEncryptionDependencies<
   log?: LogService;
 };
 export interface SymmetricEncryptionService {
-  encrypt: (encodedIV: string, data: string) => Promise<string>;
-  decrypt: (encodedIV: string, token: string) => Promise<string>;
+  encrypt: (
+    encodedIV: string,
+    data: string,
+  ) => Promise<Result<string, YError<'E_SYMMETRIC_ENCRYPT_ERROR'>>>;
+  decrypt: (
+    encodedIV: string,
+    token: string,
+  ) => Promise<Result<string, YError<'E_SYMMETRIC_DECRYPT_ERROR'>>>;
 }
 
 async function initSymmetricEncryption<
@@ -104,26 +117,34 @@ async function initSymmetricEncryption<
 
   return {
     encrypt: async (encodedIV, data) => {
-      const iv = Buffer.from(encodedIV, 'hex');
-      const cipher = createCipheriv(
-        SYMMETRIC_ENCRYPTION_OPTIONS.algorithm,
-        symmetricEncryptionSecret,
-        iv,
-      );
-      const encrypted = cipher.update(data, 'utf8');
+      try {
+        const iv = Buffer.from(encodedIV, 'hex');
+        const cipher = createCipheriv(
+          SYMMETRIC_ENCRYPTION_OPTIONS.algorithm,
+          symmetricEncryptionSecret,
+          iv,
+        );
+        const encrypted = cipher.update(data, 'utf8');
 
-      return Buffer.concat([encrypted, cipher.final()]).toString('hex');
+        return ok(Buffer.concat([encrypted, cipher.final()]).toString('hex'));
+      } catch (err) {
+        return failWith(YError.wrap(err, 'E_SYMMETRIC_ENCRYPT_ERROR'));
+      }
     },
     decrypt: async (encodedIV, data) => {
-      const iv = Buffer.from(encodedIV, 'hex');
-      const decipher = createDecipheriv(
-        SYMMETRIC_ENCRYPTION_OPTIONS.algorithm,
-        symmetricEncryptionSecret,
-        iv,
-      );
-      const decrypted = decipher.update(Buffer.from(data, 'hex'));
+      try {
+        const iv = Buffer.from(encodedIV, 'hex');
+        const decipher = createDecipheriv(
+          SYMMETRIC_ENCRYPTION_OPTIONS.algorithm,
+          symmetricEncryptionSecret,
+          iv,
+        );
+        const decrypted = decipher.update(Buffer.from(data, 'hex'));
 
-      return Buffer.concat([decrypted, decipher.final()]).toString();
+        return ok(Buffer.concat([decrypted, decipher.final()]).toString());
+      } catch (err) {
+        return failWith(YError.wrap(err, 'E_SYMMETRIC_DECRYPT_ERROR'));
+      }
     },
   };
 }

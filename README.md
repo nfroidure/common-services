@@ -280,6 +280,7 @@ import {
   initLock
 } from 'common-services';
 import ms from 'ms';
+import { unwrap } from 'zresult';
 
 const log = await initLog({
   logger: DEFAULT_LOGGER
@@ -291,20 +292,19 @@ const lock = await initLock({
   log,
 });
 
-
 run();
 
 async function run() {
   // The following async jobs are done sequentially
   // if they have the same `resourceKey` value
-  await Promise.all(asynTasks.map(async (asyncTask) => {
-    await lock.take(asyncTask.resourceKey);
+  await Promise.all(asyncTasks.map(async (asyncTask) => {
+    unwrap(await lock.take(asyncTask.resourceKey));
 
     await myAsyncStuff1(asyncTask);
     await myAsyncStuff2(asyncTask);
     await myAsyncStuff3(asyncTask);
 
-   lock.release(asyncTask.resourceKey);
+    unwrap(await lock.release(asyncTask.resourceKey));
   });
 }
 ```
@@ -587,8 +587,7 @@ const resolve = initResolve({
   log,
 });
 
-resolve('./myfile.ts');
-}
+await resolve('./myfile.ts');
 ```
 <a name="resolve"></a>
 
