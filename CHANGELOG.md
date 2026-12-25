@@ -1,3 +1,9 @@
+## [21.0.0](https://github.com/nfroidure/common-services/compare/v20.1.0...v21.0.0) (2026-12-25)
+
+### Bug Fixes
+
+* various fixes ([74fadc4](https://github.com/nfroidure/common-services/commit/74fadc46950dc2d84b645866117fc3e2841ab2f2))
+
 ## [20.1.0](https://github.com/nfroidure/common-services/compare/v20.0.0...v20.1.0) (2026-08-10)
 
 ### Features

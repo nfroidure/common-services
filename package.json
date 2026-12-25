@@ -31,7 +31,7 @@
     ]
   },
   "name": "common-services",
-  "version": "20.1.0",
+  "version": "21.0.0",
   "description": "A module to gather very common services.",
   "type": "module",
   "exports": {
