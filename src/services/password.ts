@@ -52,12 +52,12 @@ export type PasswordServiceDependencies = Partial<PasswordServiceConfig> & {
 };
 
 export const DEFAULT_PASSWORD_OPTIONS = {
-  iterations: 4096,
+  iterations: 600_000,
   passwordEncoding: 'utf-8',
   saltLength: 128,
   saltEncoding: 'base64',
   hashLength: 128,
-  hashDigest: 'sha1',
+  hashDigest: 'sha256',
   hashEncoding: 'base64',
 } as const satisfies PasswordServiceOptions;
 

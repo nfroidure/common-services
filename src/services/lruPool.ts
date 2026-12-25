@@ -37,14 +37,15 @@ export interface LRUPoolProvider<T, U extends JsonValue> {
 
 /**
  * Instantiate the LRU Pool service
- * @name initRandom
+ * @name initLRUPool
  * @function
  * @param  {Object}   services           The services to inject
  * @param  {Object}   [services.log = noop]     A logging function
- * @return {Promise<Function>}           A promise of the LRUPool service
+ * @return {Promise<Object>}             A promise of the LRUPool provider
  * @example
  * import {
  *   DEFAULT_LOGGER,
+ *   initDelay,
  *   initLog,
  *   initLRUPool
  * } from 'common-services';
@@ -52,12 +53,14 @@ export interface LRUPoolProvider<T, U extends JsonValue> {
  * const log = await initLog({
  *   logger: DEFAULT_LOGGER,
  * });
+ * const delay = await initDelay({ log });
  *
- * const random = await initLRUPool({
+ * const pool = await initLRUPool({
  *   MAX_POOL_SIZE: 50,
  *   poolManager: {
  *     // ...
  *   },
+ *   delay,
  *   log,
  * });
  */
@@ -76,7 +79,9 @@ export async function initLRUPool<T, U extends JsonValue>({
   const poolLRUQueue: string[] = [];
   const service = {
     async use(config: U): Promise<T> {
-      if (poolLRUQueue.length >= MAX_POOL_SIZE) {
+      const key = JSON.stringify(config);
+
+      if (!poolMap.has(key) && poolLRUQueue.length >= MAX_POOL_SIZE) {
         const key = poolLRUQueue.shift() as string;
         const item = poolMap.get(key) as T;
 
@@ -89,7 +94,6 @@ export async function initLRUPool<T, U extends JsonValue>({
           delayMap.delete(key);
         }
       }
-      const key = JSON.stringify(config);
       let item: T;
 
       if (poolMap.has(key)) {

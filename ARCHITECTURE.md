@@ -77,9 +77,9 @@ The `random` service is just proxying [`Math.random`
 ### 1.4. Delay
 
 The `delay` service is `setTimeout` like I would like it
- to be.
+ to be: promise based and taking process shutdown in count.
 
-[See in context](./src/services/delay.ts#L143-L147)
+[See in context](./src/services/delay.ts#L166-L170)
 
 
 
@@ -129,7 +129,7 @@ The release is done by its key and the current lock is removed. There
  said, it should not be hard to handle since the actual behavior of
  the library makes your code run sequentially.
 
-[See in context](./src/services/lock.ts#L215-L226)
+[See in context](./src/services/lock.ts#L230-L241)
 
 
 
@@ -155,7 +155,7 @@ The `lruPool` service allows to maintain a pool of
   OSes but are pointing to completely different
   kind of resources (files paths varies).
 
-[See in context](./src/services/lruPool.ts#L150-L157)
+[See in context](./src/services/lruPool.ts#L154-L161)
 
 
 

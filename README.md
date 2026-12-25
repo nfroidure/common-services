@@ -50,7 +50,7 @@ complete dependency injection tool but can also be used by hand.
 <dt><a href="#initLog">initLog(services)</a> ⇒ <code>Promise.&lt;function()&gt;</code></dt>
 <dd><p>Instantiate the logging service</p>
 </dd>
-<dt><a href="#initRandom">initRandom(services)</a> ⇒ <code>Promise.&lt;function()&gt;</code></dt>
+<dt><a href="#initLRUPool">initLRUPool(services)</a> ⇒ <code>Promise.&lt;Object&gt;</code></dt>
 <dd><p>Instantiate the LRU Pool service</p>
 </dd>
 <dt><a href="#initRandom">initRandom(services)</a> ⇒ <code>Promise.&lt;function()&gt;</code></dt>
@@ -298,20 +298,23 @@ async function run() {
   // The following async jobs are done sequentially
   // if they have the same `resourceKey` value
   await Promise.all(asyncTasks.map(async (asyncTask) => {
-    unwrap(await lock.take(asyncTask.resourceKey));
+    const result = await lock.take(asyncTask.resourceKey);
 
-    await myAsyncStuff1(asyncTask);
-    await myAsyncStuff2(asyncTask);
-    await myAsyncStuff3(asyncTask);
+    if(result.ok) {
+      await myAsyncStuff1(asyncTask);
+      await myAsyncStuff2(asyncTask);
+      await myAsyncStuff3(asyncTask);
+    }
 
-    unwrap(await lock.release(asyncTask.resourceKey));
+    // Always release lock requests even when not obtained
+    await lock.release(asyncTask.resourceKey);
   });
 }
 ```
 
 * [initLock(services)](#initLock) ⇒ <code>Promise.&lt;Object&gt;</code>
     * [~take(key)](#initLock..take) ⇒ <code>Promise</code>
-    * [~release(key)](#initLock..release) ⇒ <code>void</code>
+    * [~release(key)](#initLock..release) ⇒ <code>Promise</code>
 
 <a name="initLock..take"></a>
 
@@ -319,9 +322,8 @@ async function run() {
 Take the lock on the given resource key
 
 **Kind**: inner method of [<code>initLock</code>](#initLock)  
-**Returns**: <code>Promise</code> - A promise to be resolved when the lock
- is gained or rejected if the lock release
- timeout is reached.  
+**Returns**: <code>Promise</code> - A promise resolving to a successful result when the lock is gained,
+or a failure result with E_LOCK_TIMEOUT when the timeout is reached.  
 
 | Param | Type | Description |
 | --- | --- | --- |
@@ -329,10 +331,11 @@ Take the lock on the given resource key
 
 <a name="initLock..release"></a>
 
-### initLock~release(key) ⇒ <code>void</code>
+### initLock~release(key) ⇒ <code>Promise</code>
 Release the lock on the given resource key
 
 **Kind**: inner method of [<code>initLock</code>](#initLock)  
+**Returns**: <code>Promise</code> - A promise resolving to a successful result, or a failure result with E_NO_LOCK.  
 
 | Param | Type | Description |
 | --- | --- | --- |
@@ -378,13 +381,13 @@ Logging function
 ```js
 log('debug', 'Luke, I am your father!')
 ```
-<a name="initRandom"></a>
+<a name="initLRUPool"></a>
 
-## initRandom(services) ⇒ <code>Promise.&lt;function()&gt;</code>
+## initLRUPool(services) ⇒ <code>Promise.&lt;Object&gt;</code>
 Instantiate the LRU Pool service
 
 **Kind**: global function  
-**Returns**: <code>Promise.&lt;function()&gt;</code> - A promise of the LRUPool service  
+**Returns**: <code>Promise.&lt;Object&gt;</code> - A promise of the LRUPool provider  
 
 | Param | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -395,6 +398,7 @@ Instantiate the LRU Pool service
 ```js
 import {
   DEFAULT_LOGGER,
+  initDelay,
   initLog,
   initLRUPool
 } from 'common-services';
@@ -402,26 +406,16 @@ import {
 const log = await initLog({
   logger: DEFAULT_LOGGER,
 });
+const delay = await initDelay({ log });
 
-const random = await initLRUPool({
+const pool = await initLRUPool({
   MAX_POOL_SIZE: 50,
   poolManager: {
     // ...
   },
+  delay,
   log,
 });
-```
-<a name="initRandom..random"></a>
-
-### initRandom~random() ⇒ <code>number</code>
-Returns a new random number
-
-**Kind**: inner method of [<code>initRandom</code>](#initRandom)  
-**Returns**: <code>number</code> - The random number  
-**Example**  
-```js
-random()
-// Prints: 0.3141592653589793
 ```
 <a name="initRandom"></a>
 

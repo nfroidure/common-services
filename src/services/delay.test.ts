@@ -128,6 +128,82 @@ describe('initDelay', () => {
     });
   });
 
+  describe('delayProvider.dispose', () => {
+    const setTimeoutStub = jest.spyOn(global, 'setTimeout');
+    const clearTimeoutStub = jest.spyOn(global, 'clearTimeout');
+
+    afterEach(() => {
+      setTimeoutStub.mockClear();
+      clearTimeoutStub.mockClear();
+    });
+
+    test('should cancel all pending delays when depth is 0', async () => {
+      const delayProvider = await initDelay({
+        DELAY_OPTIONS: {
+          disposalDepth: 0,
+        },
+        log,
+      });
+
+      log.mockReset();
+
+      const delayPromise = delayProvider.service.create(300000);
+
+      await delayProvider.dispose?.();
+
+      expect(await delayPromise).toMatchInlineSnapshot(`"cancel"`);
+      expect(log.mock.calls).toMatchInlineSnapshot(`
+       [
+         [
+           "debug",
+           "⏳ - Created a delay:",
+           300000,
+         ],
+         [
+           "debug",
+           "⏳ - Cancelling pending delays:",
+           1,
+         ],
+         [
+           "debug",
+           "⏳ - Cleared a delay",
+         ],
+       ]
+      `);
+    });
+
+    test('should let pending delays live when depth is >0', async () => {
+      const delayProvider = await initDelay({
+        DELAY_OPTIONS: {
+          disposalDepth: Infinity,
+        },
+        log,
+      });
+
+      log.mockReset();
+
+      const delayPromise = delayProvider.service.create(3);
+
+      await delayProvider.dispose?.();
+
+      expect(await delayPromise).toMatchInlineSnapshot(`"timeout"`);
+      expect(log.mock.calls).toMatchInlineSnapshot(`
+       [
+         [
+           "debug",
+           "⏳ - Created a delay:",
+           3,
+         ],
+         [
+           "debug",
+           "⏳ - Waiting for pending delays:",
+           1,
+         ],
+       ]
+      `);
+    });
+  });
+
   test('should work with Knifecycle', async () => {
     const $ = new Knifecycle();
     const { delay } = await $.register(initDelay)
@@ -143,11 +219,6 @@ describe('initDelay', () => {
        [
          "debug",
          "⌛ - Delay service initialized.",
-       ],
-       [
-         "debug",
-         "⏳ - Cancelling pending timeouts:",
-         0,
        ],
      ]
     `);

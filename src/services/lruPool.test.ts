@@ -59,6 +59,34 @@ describe('initLRUPool', () => {
   });
 
   describe('lruPool', () => {
+    test('should reuse cached items in a full pool and update their recency', async () => {
+      delay.create.mockImplementation(() => new Promise(() => undefined));
+      const lruPool = await initLRUPool({
+        MAX_POOL_SIZE,
+        POOL_TTL,
+        poolManager,
+        delay,
+        log,
+      });
+
+      await lruPool.service.use(0);
+      await lruPool.service.use(1);
+      await lruPool.service.use(2);
+
+      expect(await lruPool.service.use(0)).toBe(instances[0]);
+      expect(await lruPool.service.use(2)).toBe(instances[2]);
+      expect(poolManager.create).toHaveBeenCalledTimes(3);
+      expect(poolManager.release).not.toHaveBeenCalled();
+      expect(delay.create).toHaveBeenCalledTimes(3);
+      expect(delay.clear).not.toHaveBeenCalled();
+
+      await lruPool.service.use(3);
+      expect(poolManager.release).toHaveBeenCalledTimes(1);
+      expect(poolManager.release).toHaveBeenCalledWith(instances[1]);
+
+      await lruPool.dispose();
+    });
+
     test('should work without ttl', async () => {
       const lruPool = await initLRUPool({
         MAX_POOL_SIZE,

@@ -94,13 +94,16 @@ export interface LockService<K> {
  *   // The following async jobs are done sequentially
  *   // if they have the same `resourceKey` value
  *   await Promise.all(asyncTasks.map(async (asyncTask) => {
- *     unwrap(await lock.take(asyncTask.resourceKey));
+ *     const result = await lock.take(asyncTask.resourceKey);
  *
- *     await myAsyncStuff1(asyncTask);
- *     await myAsyncStuff2(asyncTask);
- *     await myAsyncStuff3(asyncTask);
+ *     if(result.ok) {
+ *       await myAsyncStuff1(asyncTask);
+ *       await myAsyncStuff2(asyncTask);
+ *       await myAsyncStuff3(asyncTask);
+ *     }
  *
- *     unwrap(await lock.release(asyncTask.resourceKey));
+ *     // Always release lock requests even when not obtained
+ *     await lock.release(asyncTask.resourceKey);
  *   });
  * }
  */
@@ -122,9 +125,8 @@ async function initLock<T>({
    * @param  {String}   key
    * A unique key for the locked resource
    * @return {Promise}
-   * A promise to be resolved when the lock
-   *  is gained or rejected if the lock release
-   *  timeout is reached.
+   * A promise resolving to a successful result when the lock is gained,
+   * or a failure result with E_LOCK_TIMEOUT when the timeout is reached.
    */
   async function take(key: T, timeout = LOCK_TIMEOUT) {
     const keyLocks = LOCKS_MAP.get(key) || [];
@@ -137,30 +139,23 @@ async function initLock<T>({
 
     log(
       'debug',
-      `🔐 - Demanding the lock on "${key}" (queue length was ${locksLength})`,
+      `🔐 - Demanding the lock on "${key}" (queue length was ${
+        locksLength
+      }, timeout: ${timeout})`,
     );
 
-    const { promise, resolve } =
+    const { promise: releasePromise, resolve: release } =
       Promise.withResolvers<Awaited<Lock['releasePromise']>>();
-    let delayPromise: Promise<DelayResult>;
-
-    if (timeout !== Infinity) {
-      delayPromise = delay.create(timeout);
-
-      delayPromise.then((result) => {
-        if (result === 'timeout') {
-          resolve(fail('E_LOCK_TIMEOUT', [timeout]));
-        }
-      });
-    }
+    const delayPromise: Promise<DelayResult> | undefined =
+      timeout !== Infinity ? delay.create(timeout) : undefined;
 
     const newLock: Lock = {
-      releasePromise: promise,
+      releasePromise,
       release: () => {
         if (delayPromise) {
           delay.clear(delayPromise);
         }
-        resolve(ok(undefined));
+        release(ok(undefined));
       },
     };
 
@@ -169,12 +164,32 @@ async function initLock<T>({
     if (previousLock) {
       log(
         'debug',
-        `🔐 - Waiting the lock on "${key}" (queue length was ${locksLength})`,
+        `🔐 - Waiting the previous lock on "${key}" (queue length was ${locksLength})`,
       );
-      const result = await previousLock.releasePromise;
+    }
 
-      if (!result.ok) {
-        return result;
+    const result = previousLock
+      ? await Promise.race([
+          ...(delayPromise ? [delayPromise] : []),
+          previousLock.releasePromise,
+        ])
+      : undefined;
+
+    if (result === 'timeout') {
+      if (previousLock) {
+        await previousLock.releasePromise;
+      }
+
+      return fail('E_LOCK_TIMEOUT', [timeout]);
+    }
+
+    if (result === 'cancel') {
+      log(
+        'error',
+        `💥 - Lock delays ain't supposed to be cancelled (key: "${key}", queue length was ${locksLength})`,
+      );
+      if (previousLock) {
+        await previousLock.releasePromise;
       }
     }
 
@@ -188,7 +203,7 @@ async function initLock<T>({
   /**
    * Release the lock on the given resource key
    * @param  {String}   key  A unique key for the resource to release
-   * @return {void}
+   * @return {Promise} A promise resolving to a successful result, or a failure result with E_NO_LOCK.
    */
   async function release(key: T) {
     const keyLocks = LOCKS_MAP.get(key) || [];
