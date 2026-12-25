@@ -1,12 +1,40 @@
 import { YError } from 'yerror';
-import { autoProvider, singleton, location } from 'knifecycle';
-import { noop } from '../utils/utils.js';
+import { autoProvider, singleton, location } from 'knifecycle/util.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
+import { fail, ok, type Result } from 'zresult';
 
+export interface DelayErrorRegistry {
+  /**
+   * Thrown when attempting to clear a delay promise that is not managed
+   * by the delay service.
+   */
+  E_BAD_DELAY: [promise: Promise<DelayResult>];
+}
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends DelayErrorRegistry {}
+}
 export type DelayResult = 'timeout' | 'cancel';
 export interface DelayInfo {
   timeoutId: NodeJS.Timeout;
   resolve: (value: DelayResult | PromiseLike<DelayResult>) => void;
+}
+
+export interface DelayServiceOptions {
+  disposalDepth: number;
+}
+
+const DEFAULT_DELAY_OPTIONS = {
+  disposalDepth: Infinity,
+} as const satisfies DelayServiceOptions;
+
+export interface DelayServiceConfig {
+  DELAY_OPTIONS?: DelayServiceOptions;
+}
+
+export interface DelayServiceDependencies extends DelayServiceConfig {
+  log?: LogService;
 }
 
 export interface DelayProvider {
@@ -15,7 +43,9 @@ export interface DelayProvider {
 }
 export interface DelayService {
   create: (delay: number) => Promise<DelayResult>;
-  clear: (promise: Promise<DelayResult>) => Promise<DelayResult>;
+  clear: (
+    promise: Promise<DelayResult>,
+  ) => Result<Promise<DelayResult>, YError<'E_BAD_DELAY'>>;
 }
 
 /**
@@ -44,10 +74,9 @@ export interface DelayService {
  * });
  */
 async function initDelay({
+  DELAY_OPTIONS = DEFAULT_DELAY_OPTIONS,
   log = noop,
-}: {
-  log?: LogService;
-}): Promise<DelayProvider> {
+}: DelayServiceDependencies): Promise<DelayProvider> {
   const pendingPromises = new Map<
     Promise<DelayResult>,
     {
@@ -55,7 +84,6 @@ async function initDelay({
       resolve: (value: DelayResult | PromiseLike<DelayResult>) => void;
     }
   >();
-
   log('debug', '⌛ - Delay service initialized.');
 
   return {
@@ -105,9 +133,11 @@ async function initDelay({
    * else
    *   console.log('Cancelled!'));
    */
-  function clear(promise: Promise<DelayResult>) {
+  function clear(
+    promise: Promise<DelayResult>,
+  ): Result<Promise<DelayResult>, YError<'E_BAD_DELAY'>> {
     if (!pendingPromises.has(promise)) {
-      return Promise.reject(new YError('E_BAD_DELAY'));
+      return fail('E_BAD_DELAY', [promise]);
     }
     const { timeoutId, resolve } = pendingPromises.get(promise) as DelayInfo;
 
@@ -115,19 +145,28 @@ async function initDelay({
     resolve('cancel');
     pendingPromises.delete(promise);
     log('debug', '⏳ - Cleared a delay');
-    return promise;
+    return ok(promise);
   }
 
   async function dispose() {
-    log('debug', '⏳ - Cancelling pending timeouts:', pendingPromises.size);
-    await Promise.all([...pendingPromises.keys()].map(clear));
+    let disposalRoundsLeft = DELAY_OPTIONS.disposalDepth;
+
+    while (disposalRoundsLeft && pendingPromises.size) {
+      log('debug', '⏳ - Waiting for pending delays:', pendingPromises.size);
+      await Promise.all([...pendingPromises.keys()]);
+      disposalRoundsLeft--;
+    }
+    if (pendingPromises.size) {
+      log('debug', '⏳ - Cancelling pending delays:', pendingPromises.size);
+      await Promise.all([...pendingPromises.keys()].map(clear));
+    }
   }
 }
 
 /* Architecture Note #1.4: Delay
 
 The `delay` service is `setTimeout` like I would like it
- to be.
+ to be: promise based and taking process shutdown in count.
 */
 
 export default location(singleton(autoProvider(initDelay)), import.meta.url);

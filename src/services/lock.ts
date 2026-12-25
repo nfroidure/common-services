@@ -3,14 +3,33 @@ import {
   autoService,
   singleton,
   location,
-  ServiceProperties,
-} from 'knifecycle';
-import { noop } from '../utils/utils.js';
+  type ServiceProperties,
+} from 'knifecycle/util.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
-import { type DelayService } from './delay.js';
+import { DelayResult, type DelayService } from './delay.js';
+import { fail, ok, type Result } from 'zresult';
+
+export interface LockErrorRegistry {
+  /**
+   * Thrown when waiting for a lock exceeds the configured timeout.
+   * @param timeout The configured timeout value in milliseconds.
+   */
+  E_LOCK_TIMEOUT: [timeout: number];
+
+  /**
+   * Thrown when releasing a lock for a key that does not hold any lock.
+   * @param key The lock key that was missing.
+   */
+  E_NO_LOCK: [key: unknown];
+}
+declare module 'yerror' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface YErrorRegistry extends LockErrorRegistry {}
+}
 
 interface Lock {
-  releasePromise: Promise<void>;
+  releasePromise: Promise<Result<undefined, YError<'E_LOCK_TIMEOUT'>>>;
   release: () => void;
 }
 
@@ -25,8 +44,11 @@ type LockServiceDependencies<K> = LockServiceConfig<K> & {
 };
 
 export interface LockService<K> {
-  take: (key: K, timeout?: number) => Promise<void>;
-  release: (key: K) => Promise<void>;
+  take: (
+    key: K,
+    timeout?: number,
+  ) => Promise<Result<undefined, YError<'E_LOCK_TIMEOUT'>>>;
+  release: (key: K) => Promise<Result<undefined, YError<'E_NO_LOCK'>>>;
 }
 
 /**
@@ -54,6 +76,7 @@ export interface LockService<K> {
  *   initLock
  * } from 'common-services';
  * import ms from 'ms';
+ * import { unwrap } from 'zresult';
  *
  * const log = await initLog({
  *   logger: DEFAULT_LOGGER
@@ -65,20 +88,22 @@ export interface LockService<K> {
  *   log,
  * });
  *
- *
  * run();
  *
  * async function run() {
  *   // The following async jobs are done sequentially
  *   // if they have the same `resourceKey` value
- *   await Promise.all(asynTasks.map(async (asyncTask) => {
- *     await lock.take(asyncTask.resourceKey);
+ *   await Promise.all(asyncTasks.map(async (asyncTask) => {
+ *     const result = await lock.take(asyncTask.resourceKey);
  *
- *     await myAsyncStuff1(asyncTask);
- *     await myAsyncStuff2(asyncTask);
- *     await myAsyncStuff3(asyncTask);
+ *     if(result.ok) {
+ *       await myAsyncStuff1(asyncTask);
+ *       await myAsyncStuff2(asyncTask);
+ *       await myAsyncStuff3(asyncTask);
+ *     }
  *
- *    lock.release(asyncTask.resourceKey);
+ *     // Always release lock requests even when not obtained
+ *     await lock.release(asyncTask.resourceKey);
  *   });
  * }
  */
@@ -100,9 +125,8 @@ async function initLock<T>({
    * @param  {String}   key
    * A unique key for the locked resource
    * @return {Promise}
-   * A promise to be resolved when the lock
-   *  is gained or rejected if the lock release
-   *  timeout is reached.
+   * A promise resolving to a successful result when the lock is gained,
+   * or a failure result with E_LOCK_TIMEOUT when the timeout is reached.
    */
   async function take(key: T, timeout = LOCK_TIMEOUT) {
     const keyLocks = LOCKS_MAP.get(key) || [];
@@ -115,23 +139,24 @@ async function initLock<T>({
 
     log(
       'debug',
-      `🔐 - Demanding the lock on "${key}" (queue length was ${locksLength})`,
+      `🔐 - Demanding the lock on "${key}" (queue length was ${
+        locksLength
+      }, timeout: ${timeout})`,
     );
 
-    let _resolve: () => void = () => undefined;
-    const releasePromise = new Promise<void>((resolve, reject) => {
-      _resolve = resolve;
+    const { promise: releasePromise, resolve: release } =
+      Promise.withResolvers<Awaited<Lock['releasePromise']>>();
+    const delayPromise: Promise<DelayResult> | undefined =
+      timeout !== Infinity ? delay.create(timeout) : undefined;
 
-      if (timeout !== Infinity) {
-        delay
-          .create(timeout)
-          .then(() => reject(new YError('E_LOCK_TIMEOUT', [timeout])));
-      }
-    });
-
-    const newLock = {
+    const newLock: Lock = {
       releasePromise,
-      release: _resolve,
+      release: () => {
+        if (delayPromise) {
+          delay.clear(delayPromise);
+        }
+        release(ok(undefined));
+      },
     };
 
     keyLocks.push(newLock);
@@ -139,28 +164,53 @@ async function initLock<T>({
     if (previousLock) {
       log(
         'debug',
-        `🔐 - Waiting the lock on "${key}" (queue length was ${locksLength})`,
+        `🔐 - Waiting the previous lock on "${key}" (queue length was ${locksLength})`,
       );
-      await previousLock.releasePromise;
+    }
+
+    const result = previousLock
+      ? await Promise.race([
+          ...(delayPromise ? [delayPromise] : []),
+          previousLock.releasePromise,
+        ])
+      : undefined;
+
+    if (result === 'timeout') {
+      if (previousLock) {
+        await previousLock.releasePromise;
+      }
+
+      return fail('E_LOCK_TIMEOUT', [timeout]);
+    }
+
+    if (result === 'cancel') {
+      log(
+        'error',
+        `💥 - Lock delays ain't supposed to be cancelled (key: "${key}", queue length was ${locksLength})`,
+      );
+      if (previousLock) {
+        await previousLock.releasePromise;
+      }
     }
 
     log(
       'debug',
       `🔐 - Obtaining the lock on "${key}" (queue length was ${locksLength})`,
     );
+    return ok(undefined);
   }
 
   /**
    * Release the lock on the given resource key
    * @param  {String}   key  A unique key for the resource to release
-   * @return {void}
+   * @return {Promise} A promise resolving to a successful result, or a failure result with E_NO_LOCK.
    */
   async function release(key: T) {
     const keyLocks = LOCKS_MAP.get(key) || [];
     const locksLength = keyLocks.length;
 
     if (!locksLength) {
-      throw new YError('E_NO_LOCK', [key]);
+      return fail('E_NO_LOCK', [key]);
     }
 
     log(
@@ -172,6 +222,8 @@ async function initLock<T>({
     if (keyLocks.length === 0) {
       LOCKS_MAP.delete(key);
     }
+
+    return ok(undefined);
   }
 }
 

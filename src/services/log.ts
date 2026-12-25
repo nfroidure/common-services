@@ -1,4 +1,4 @@
-import { autoService, singleton, location } from 'knifecycle';
+import { autoService, singleton, location } from 'knifecycle/util.js';
 import { type JsonValue } from 'type-fest';
 import { DEFAULT_LOGGER } from './logger.js';
 

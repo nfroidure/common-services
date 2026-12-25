@@ -1,5 +1,5 @@
-import { autoService, singleton, location } from 'knifecycle';
-import { noop } from '../utils/utils.js';
+import { autoService, location, singleton } from 'knifecycle/util.js';
+import { noop } from '../libs/utils.js';
 import { type LogService } from './log.js';
 import { randomUUID as _randomUUID, type RandomUUIDOptions } from 'node:crypto';
 

@@ -5,6 +5,7 @@ import initSymmetricEncryption, {
   type SymmetricEncryptionOptions,
 } from './symmetricEncryption.js';
 import { YError } from 'yerror';
+import { unwrap } from 'zresult';
 
 describe('initSymmetricEncryption', () => {
   const log = jest.fn<LogService>();
@@ -99,10 +100,10 @@ describe('initSymmetricEncryption', () => {
       });
 
       expect({
-        encoded: await symmetricEncryption.encrypt(
+        encoded: unwrap(await symmetricEncryption.encrypt(
           ENCODED_IV,
           'my-secret-data',
-        ),
+        )),
         logCalls: log.mock.calls,
       }).toMatchInlineSnapshot(`
        {
@@ -127,10 +128,10 @@ describe('initSymmetricEncryption', () => {
       });
 
       expect({
-        decoded: await symmetricEncryption.decrypt(
+        decoded: unwrap(await symmetricEncryption.decrypt(
           ENCODED_IV,
           '64b107e5373b313b22f92b4ad865aa86',
-        ),
+        )),
         logCalls: log.mock.calls,
       }).toMatchInlineSnapshot(`
        {

@@ -77,9 +77,9 @@ The `random` service is just proxying [`Math.random`
 ### 1.4. Delay
 
 The `delay` service is `setTimeout` like I would like it
- to be.
+ to be: promise based and taking process shutdown in count.
 
-[See in context](./src/services/delay.ts#L127-L131)
+[See in context](./src/services/delay.ts#L166-L170)
 
 
 
@@ -89,7 +89,7 @@ The `resolve` service is just proxying [`import.meta.resolve`
 ](https://developer.mozilla.org/fr/docs/Web/JavaScript/Reference/Operators/import.meta/resolve)
  in a mockable manner.
 
-[See in context](./src/services/resolve.ts#L71-L76)
+[See in context](./src/services/resolve.ts#L91-L96)
 
 
 
@@ -99,7 +99,7 @@ The `importer` service is just proxying [`import`
 ](https://developer.mozilla.org/fr/docs/Web/JavaScript/Reference/Operators/import)
  in a simply mockable manner.
 
-[See in context](./src/services/importer.ts#L41-L46)
+[See in context](./src/services/importer.ts#L58-L63)
 
 
 
@@ -129,7 +129,7 @@ The release is done by its key and the current lock is removed. There
  said, it should not be hard to handle since the actual behavior of
  the library makes your code run sequentially.
 
-[See in context](./src/services/lock.ts#L178-L189)
+[See in context](./src/services/lock.ts#L230-L241)
 
 
 
@@ -155,7 +155,7 @@ The `lruPool` service allows to maintain a pool of
   OSes but are pointing to completely different
   kind of resources (files paths varies).
 
-[See in context](./src/services/lruPool.ts#L145-L152)
+[See in context](./src/services/lruPool.ts#L154-L161)
 
 
 
@@ -163,7 +163,7 @@ The `lruPool` service allows to maintain a pool of
 
 A simple, easy configurable symmetric encryption service.
 
-[See in context](./src/services/symmetricEncryption.ts#L109-L112)
+[See in context](./src/services/symmetricEncryption.ts#L152-L155)
 
 
 
@@ -171,7 +171,7 @@ A simple, easy configurable symmetric encryption service.
 
 A simple, easy configurable, password management service.
 
-[See in context](./src/services/password.ts#L99-L102)
+[See in context](./src/services/password.ts#L148-L151)
 
 
 
@@ -189,5 +189,5 @@ The `randomUUID` service is just proxying NodeJS
 The `randomBytes` service is just proxying NodeJS
  randomBytes in an easily mockable manner.
 
-[See in context](./src/services/randomBytes.ts#L56-L60)
+[See in context](./src/services/randomBytes.ts#L60-L64)
 

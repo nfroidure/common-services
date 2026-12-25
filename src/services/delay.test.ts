@@ -10,6 +10,7 @@ import {
 import { Knifecycle, constant } from 'knifecycle';
 import initDelay, { type DelayService } from './delay.js';
 import { type LogService } from './log.js';
+import { unwrap } from 'zresult';
 
 describe('initDelay', () => {
   const log = jest.fn<LogService>();
@@ -90,9 +91,14 @@ describe('initDelay', () => {
 
       log.mockReset();
 
-      await delay.clear(Promise.resolve('cancel')).catch((err) => {
-        expect(err.code).toEqual('E_BAD_DELAY');
-      });
+      const result = delay.clear(Promise.resolve('cancel'));
+
+      expect(result).toMatchInlineSnapshot(`
+       {
+         "error": [YError: E_BAD_DELAY ([{}]): E_BAD_DELAY],
+         "ok": false,
+       }
+      `);
     });
 
     test('should work', async () => {
@@ -106,7 +112,7 @@ describe('initDelay', () => {
       log.mockReset();
 
       await Promise.all([
-        delay.clear(delayPromise),
+        unwrap(delay.clear(delayPromise)),
         delayPromise.then((result) => {
           expect(result).toEqual('cancel');
         }),
@@ -122,6 +128,82 @@ describe('initDelay', () => {
     });
   });
 
+  describe('delayProvider.dispose', () => {
+    const setTimeoutStub = jest.spyOn(global, 'setTimeout');
+    const clearTimeoutStub = jest.spyOn(global, 'clearTimeout');
+
+    afterEach(() => {
+      setTimeoutStub.mockClear();
+      clearTimeoutStub.mockClear();
+    });
+
+    test('should cancel all pending delays when depth is 0', async () => {
+      const delayProvider = await initDelay({
+        DELAY_OPTIONS: {
+          disposalDepth: 0,
+        },
+        log,
+      });
+
+      log.mockReset();
+
+      const delayPromise = delayProvider.service.create(300000);
+
+      await delayProvider.dispose?.();
+
+      expect(await delayPromise).toMatchInlineSnapshot(`"cancel"`);
+      expect(log.mock.calls).toMatchInlineSnapshot(`
+       [
+         [
+           "debug",
+           "⏳ - Created a delay:",
+           300000,
+         ],
+         [
+           "debug",
+           "⏳ - Cancelling pending delays:",
+           1,
+         ],
+         [
+           "debug",
+           "⏳ - Cleared a delay",
+         ],
+       ]
+      `);
+    });
+
+    test('should let pending delays live when depth is >0', async () => {
+      const delayProvider = await initDelay({
+        DELAY_OPTIONS: {
+          disposalDepth: Infinity,
+        },
+        log,
+      });
+
+      log.mockReset();
+
+      const delayPromise = delayProvider.service.create(3);
+
+      await delayProvider.dispose?.();
+
+      expect(await delayPromise).toMatchInlineSnapshot(`"timeout"`);
+      expect(log.mock.calls).toMatchInlineSnapshot(`
+       [
+         [
+           "debug",
+           "⏳ - Created a delay:",
+           3,
+         ],
+         [
+           "debug",
+           "⏳ - Waiting for pending delays:",
+           1,
+         ],
+       ]
+      `);
+    });
+  });
+
   test('should work with Knifecycle', async () => {
     const $ = new Knifecycle();
     const { delay } = await $.register(initDelay)
@@ -133,17 +215,12 @@ describe('initDelay', () => {
     await $.destroy();
 
     expect(log.mock.calls).toMatchInlineSnapshot(`
-[
-  [
-    "debug",
-    "⌛ - Delay service initialized.",
-  ],
-  [
-    "debug",
-    "⏳ - Cancelling pending timeouts:",
-    0,
-  ],
-]
-`);
+     [
+       [
+         "debug",
+         "⌛ - Delay service initialized.",
+       ],
+     ]
+    `);
   });
 });

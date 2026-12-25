@@ -3,6 +3,7 @@ import { type LogService } from 'common-services';
 
 import initPassword, { DEFAULT_PASSWORD_OPTIONS } from './password.js';
 import { YError } from 'yerror';
+import { unwrap } from 'zresult';
 
 describe('initPassword', () => {
   const log = jest.fn<LogService>();
@@ -51,7 +52,7 @@ describe('initPassword', () => {
     test('should work', async () => {
       const password = await initPassword({ log });
 
-      expect(await password.generateSalt()).toBeTruthy();
+      expect(unwrap(await password.generateSalt())).toBeTruthy();
     });
   });
 
@@ -66,7 +67,7 @@ describe('initPassword', () => {
         log,
       });
 
-      expect(await password.generatePassword()).toBeTruthy();
+      expect(unwrap(await password.generatePassword())).toBeTruthy();
     });
   });
 
@@ -74,17 +75,21 @@ describe('initPassword', () => {
     describe('with existing passwords', () => {
       test('should work', async () => {
         const password = await initPassword({ log });
-        const salt = await password.generateSalt();
+        const salt = unwrap(await password.generateSalt());
 
-        expect(await password.hashPassword('my-password', salt)).toBeTruthy();
+        expect(
+          unwrap(await password.hashPassword('my-password', salt)),
+        ).toBeTruthy();
       });
 
       test('should be predictable', async () => {
         const password = await initPassword({ log });
-        const salt = await password.generateSalt();
-        const hash = await password.hashPassword('my-password', salt);
+        const salt = unwrap(await password.generateSalt());
+        const hash = unwrap(await password.hashPassword('my-password', salt));
 
-        expect(hash).toEqual(await password.hashPassword('my-password', salt));
+        expect(hash).toEqual(
+          unwrap(await password.hashPassword('my-password', salt)),
+        );
       });
     });
 
@@ -98,10 +103,10 @@ describe('initPassword', () => {
           },
           log,
         });
-        const salt = await password.generateSalt();
-        const secret = await password.generatePassword();
+        const salt = unwrap(await password.generateSalt());
+        const secret = unwrap(await password.generatePassword());
 
-        expect(await password.hashPassword(secret, salt)).toBeTruthy();
+        expect(unwrap(await password.hashPassword(secret, salt))).toBeTruthy();
       });
 
       test('should be predictable', async () => {
@@ -113,11 +118,11 @@ describe('initPassword', () => {
           },
           log,
         });
-        const salt = await password.generateSalt();
-        const secret = await password.generatePassword();
-        const hash = await password.hashPassword(secret, salt);
+        const salt = unwrap(await password.generateSalt());
+        const secret = unwrap(await password.generatePassword());
+        const hash = unwrap(await password.hashPassword(secret, salt));
 
-        expect(hash).toEqual(await password.hashPassword(secret, salt));
+        expect(hash).toEqual(unwrap(await password.hashPassword(secret, salt)));
       });
     });
   });
