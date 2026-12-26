@@ -1,3 +1,9 @@
+## [21.0.1](https://github.com/nfroidure/common-services/compare/v21.0.0...v21.0.1) (2026-12-26)
+
+### Bug Fixes
+
+* fix delay cancelation ([0570c20](https://github.com/nfroidure/common-services/commit/0570c202adcf1cbba05516d664f41107bf0bbde3))
+
 ## [21.0.0](https://github.com/nfroidure/common-services/compare/v20.1.0...v21.0.0) (2026-12-25)
 
 ### Bug Fixes
