@@ -45,7 +45,7 @@ export interface DelayService {
   create: (delay: number) => Promise<DelayResult>;
   clear: (
     promise: Promise<DelayResult>,
-  ) => Result<Promise<DelayResult>, YError<'E_BAD_DELAY'>>;
+  ) => Result<undefined, YError<'E_BAD_DELAY'>>;
 }
 
 /**
@@ -123,8 +123,8 @@ async function initDelay({
    * Cancel an earlier created delay
    * @param  {Promise}   promise
    * The promise of the delay to cancel
-   * @return {Promise}
-   * A promise resolved when cancellation is done.
+   * @return {Result}
+   * Cancellation result.
    * @example
    * const delayPromise = delay.create(1000);
    *
@@ -135,7 +135,7 @@ async function initDelay({
    */
   function clear(
     promise: Promise<DelayResult>,
-  ): Result<Promise<DelayResult>, YError<'E_BAD_DELAY'>> {
+  ): Result<undefined, YError<'E_BAD_DELAY'>> {
     if (!pendingPromises.has(promise)) {
       return fail('E_BAD_DELAY', [promise]);
     }
@@ -145,7 +145,7 @@ async function initDelay({
     resolve('cancel');
     pendingPromises.delete(promise);
     log('debug', '⏳ - Cleared a delay');
-    return ok(promise);
+    return ok(undefined);
   }
 
   async function dispose() {

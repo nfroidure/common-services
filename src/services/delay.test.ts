@@ -111,12 +111,11 @@ describe('initDelay', () => {
 
       log.mockReset();
 
-      await Promise.all([
-        unwrap(delay.clear(delayPromise)),
-        delayPromise.then((result) => {
-          expect(result).toEqual('cancel');
-        }),
-      ]);
+      unwrap(delay.clear(delayPromise));
+
+      const result = await delayPromise;
+
+      expect(result).toEqual('cancel');
       expect(log.mock.calls).toMatchInlineSnapshot(`
         [
           [

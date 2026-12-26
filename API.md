@@ -172,7 +172,7 @@ const delay = await initDelay({
 
 * [initDelay(services)](#initDelay) ⇒ <code>Promise.&lt;Object&gt;</code>
     * [~create(delay)](#initDelay..create) ⇒ <code>Promise</code>
-    * [~clear(promise)](#initDelay..clear) ⇒ <code>Promise</code>
+    * [~clear(promise)](#initDelay..clear) ⇒ <code>Result</code>
 
 <a name="initDelay..create"></a>
 
@@ -194,11 +194,11 @@ console.log('1000 ms elapsed!');
 ```
 <a name="initDelay..clear"></a>
 
-### initDelay~clear(promise) ⇒ <code>Promise</code>
+### initDelay~clear(promise) ⇒ <code>Result</code>
 Cancel an earlier created delay
 
 **Kind**: inner method of [<code>initDelay</code>](#initDelay)  
-**Returns**: <code>Promise</code> - A promise resolved when cancellation is done.  
+**Returns**: <code>Result</code> - Cancellation result.  
 
 | Param | Type | Description |
 | --- | --- | --- |
